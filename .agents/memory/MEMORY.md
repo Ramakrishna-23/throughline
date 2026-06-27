@@ -1,0 +1,2 @@
+- [Throughline app](throughline.md) — meeting-to-action MVP: Claude extracts tasks from transcripts, fans out best-effort to Linear/Notion/Slack; DB is source of truth.
+- [Workspace build quirks](workspace-build-quirks.md) — `@workspace/db` emits .d.ts to dist via composite tsc; consumers see stale types until you `tsc --build` it.

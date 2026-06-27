@@ -1,0 +1,397 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: Throughline API — meeting-to-action work graph
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: meetings
+    description: Meeting ingest
+  - name: board
+    description: Work item board
+  - name: actions
+    description: Work item actions
+  - name: webhooks
+    description: Inbound tool sync
+  - name: stats
+    description: Dashboard summary
+  - name: integrations
+    description: Connected integration status
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /ingest/meeting:
+    post:
+      operationId: ingestMeeting
+      tags: [meetings]
+      summary: Ingest a meeting transcript
+      description: Extract action items from a transcript via Claude, create work items, and fan out to Linear, Notion, and Slack.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IngestBody"
+      responses:
+        "200":
+          description: Meeting processed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IngestResponse"
+  /board:
+    get:
+      operationId: getBoard
+      tags: [board]
+      summary: Get the work item board
+      description: Returns all work items with their tool links and event history.
+      responses:
+        "200":
+          description: Board contents
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BoardResponse"
+  /act:
+    post:
+      operationId: actOnItem
+      tags: [actions]
+      summary: Act on a work item
+      description: Perform an action on a work item (set_status, comment_slack) and write back through the connected tool.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActBody"
+      responses:
+        "200":
+          description: Action result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActResponse"
+  /webhook/linear:
+    post:
+      operationId: linearWebhook
+      tags: [webhooks]
+      summary: Inbound Linear webhook
+      description: Mirror a Linear status change into the work graph.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookBody"
+      responses:
+        "200":
+          description: Webhook handled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookResponse"
+  /stats:
+    get:
+      operationId: getStats
+      tags: [stats]
+      summary: Dashboard summary
+      description: Counts by status and priority, plus recent activity across all work items.
+      responses:
+        "200":
+          description: Summary statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stats"
+  /integrations:
+    get:
+      operationId: getIntegrations
+      tags: [integrations]
+      summary: Integration connection status
+      description: Returns every integration used by the app and whether it is currently connected.
+      responses:
+        "200":
+          description: Integration statuses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntegrationsResponse"
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    WorkItemStatus:
+      type: string
+      enum: [todo, in_progress, in_review, done]
+    Priority:
+      type: string
+      enum: [high, medium, low]
+    ToolLinkInfo:
+      type: object
+      properties:
+        status:
+          type: string
+        url:
+          type: string
+          nullable: true
+      required:
+        - status
+    ToolLinks:
+      type: object
+      properties:
+        meeting:
+          $ref: "#/components/schemas/ToolLinkInfo"
+        linear:
+          $ref: "#/components/schemas/ToolLinkInfo"
+        notion:
+          $ref: "#/components/schemas/ToolLinkInfo"
+        slack:
+          $ref: "#/components/schemas/ToolLinkInfo"
+    EventEntry:
+      type: object
+      properties:
+        source:
+          type: string
+        kind:
+          type: string
+        payload:
+          type: object
+          additionalProperties: true
+        at:
+          type: string
+      required:
+        - source
+        - kind
+        - at
+    BoardCard:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        status:
+          $ref: "#/components/schemas/WorkItemStatus"
+        owner:
+          type: string
+          nullable: true
+        priority:
+          $ref: "#/components/schemas/Priority"
+        acceptance:
+          type: string
+          nullable: true
+        service:
+          type: string
+        links:
+          $ref: "#/components/schemas/ToolLinks"
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/EventEntry"
+        updatedAt:
+          type: string
+      required:
+        - id
+        - title
+        - status
+        - priority
+        - links
+        - events
+        - updatedAt
+    IngestBody:
+      type: object
+      properties:
+        transcript:
+          type: string
+      required:
+        - transcript
+    IngestResponse:
+      type: object
+      properties:
+        meetingId:
+          type: string
+        summary:
+          type: string
+        decisions:
+          type: array
+          items:
+            type: string
+        workItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/BoardCard"
+      required:
+        - meetingId
+        - summary
+        - decisions
+        - workItems
+    BoardResponse:
+      type: object
+      properties:
+        workItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/BoardCard"
+      required:
+        - workItems
+    ActBody:
+      type: object
+      properties:
+        workItemId:
+          type: string
+        action:
+          type: string
+          enum: [set_status, comment_slack]
+        payload:
+          type: object
+          additionalProperties: true
+      required:
+        - workItemId
+        - action
+    ActResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        error:
+          type: string
+        workItem:
+          $ref: "#/components/schemas/BoardCard"
+      required:
+        - ok
+    WebhookBody:
+      type: object
+      additionalProperties: true
+    WebhookResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        ignored:
+          type: boolean
+      required:
+        - ok
+    StatusCounts:
+      type: object
+      properties:
+        todo:
+          type: integer
+        in_progress:
+          type: integer
+        in_review:
+          type: integer
+        done:
+          type: integer
+      required:
+        - todo
+        - in_progress
+        - in_review
+        - done
+    PriorityCounts:
+      type: object
+      properties:
+        high:
+          type: integer
+        medium:
+          type: integer
+        low:
+          type: integer
+      required:
+        - high
+        - medium
+        - low
+    RecentActivity:
+      type: object
+      properties:
+        workItemId:
+          type: string
+        title:
+          type: string
+        source:
+          type: string
+        kind:
+          type: string
+        at:
+          type: string
+      required:
+        - workItemId
+        - title
+        - source
+        - kind
+        - at
+    Stats:
+      type: object
+      properties:
+        total:
+          type: integer
+        byStatus:
+          $ref: "#/components/schemas/StatusCounts"
+        byPriority:
+          $ref: "#/components/schemas/PriorityCounts"
+        totalLinked:
+          type: integer
+        recentActivity:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecentActivity"
+      required:
+        - total
+        - byStatus
+        - byPriority
+        - totalLinked
+        - recentActivity
+    Integration:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        description:
+          type: string
+        connected:
+          type: boolean
+        required:
+          type: boolean
+        url:
+          type: string
+      required:
+        - id
+        - name
+        - category
+        - description
+        - connected
+        - required
+        - url
+    IntegrationsResponse:
+      type: object
+      properties:
+        integrations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Integration"
+      required:
+        - integrations

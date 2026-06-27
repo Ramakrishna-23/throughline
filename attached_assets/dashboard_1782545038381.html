@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Throughline — one place for the whole work lifecycle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --paper: #f1f2f5;
+    --surface: #ffffff;
+    --surface-2: #f7f8fa;
+    --ink: #15171d;
+    --muted: #565d6d;
+    --faint: #8b91a0;
+    --hair: #e4e7ec;
+    --hair-2: #eef0f4;
+
+    --signal: #4d3df7;
+    --signal-soft: #ecebfe;
+    --signal-ink: #312aa8;
+
+    --done: #08785a;     --done-bg: #e2f6ee;
+    --active: #9a5b00;   --active-bg: #fbeed8;
+    --idle: #5b6170;     --idle-bg: #eef0f4;
+    --high: #c33a22;     --high-bg: #fbe7e2;
+
+    --slack: #6b3fa0;
+    --notion: #2f2f2f;
+    --linear: #4d5bdc;
+    --github: #1f2328;
+    --deploy: #0a7d5a;
+    --meeting: #7a8190;
+
+    --r-sm: 7px;
+    --r-md: 10px;
+    --r-lg: 14px;
+    --shadow: 0 1px 2px rgba(20,23,29,.04), 0 6px 20px rgba(20,23,29,.06);
+    --shadow-lg: 0 8px 40px rgba(20,23,29,.16);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Inter", system-ui, sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+
+  /* ---------- top bar ---------- */
+  .topbar {
+    position: sticky; top: 0; z-index: 40;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 22px;
+    background: rgba(241,242,245,.86);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--hair);
+  }
+  .brand { display: flex; align-items: center; gap: 11px; }
+  .mark {
+    width: 30px; height: 30px; border-radius: 8px;
+    background: var(--ink);
+    display: grid; place-items: center;
+    position: relative; overflow: hidden;
+  }
+  .mark svg { width: 18px; height: 18px; }
+  .brand-name { font-weight: 700; font-size: 15px; letter-spacing: -.01em; }
+  .brand-tag { font-size: 12px; color: var(--faint); margin-left: 2px; }
+  .topbar-actions { display: flex; align-items: center; gap: 10px; }
+
+  .btn {
+    font-family: inherit; font-size: 13px; font-weight: 500;
+    border: 1px solid var(--hair); background: var(--surface);
+    color: var(--ink); border-radius: var(--r-sm);
+    padding: 8px 13px; cursor: pointer; transition: .14s;
+    display: inline-flex; align-items: center; gap: 7px;
+  }
+  .btn:hover { border-color: #d4d8e0; background: var(--surface-2); }
+  .btn-primary {
+    background: var(--signal); border-color: var(--signal); color: #fff;
+  }
+  .btn-primary:hover { background: #4334e0; border-color: #4334e0; }
+  .btn:focus-visible, .card:focus-visible, .col:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+
+  /* ---------- ingest ---------- */
+  .app { padding: 22px; max-width: 1320px; margin: 0 auto; }
+
+  .ingest {
+    background: var(--surface); border: 1px solid var(--hair);
+    border-radius: var(--r-lg); box-shadow: var(--shadow);
+    margin-bottom: 22px; overflow: hidden;
+  }
+  .ingest-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 15px 18px; cursor: pointer;
+  }
+  .ingest-head h2 { font-size: 14px; font-weight: 600; margin: 0; }
+  .ingest-head p { font-size: 12.5px; color: var(--faint); margin: 2px 0 0; }
+  .ingest-body { padding: 0 18px 18px; }
+  .ingest.collapsed .ingest-body { display: none; }
+  textarea {
+    width: 100%; min-height: 116px; resize: vertical;
+    font-family: "JetBrains Mono", monospace; font-size: 12.5px; line-height: 1.6;
+    color: var(--ink); background: var(--surface-2);
+    border: 1px solid var(--hair); border-radius: var(--r-md);
+    padding: 12px 14px;
+  }
+  textarea:focus { outline: none; border-color: var(--signal); background: #fff; }
+  textarea::placeholder { color: var(--faint); }
+  .ingest-foot { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+  .ingest-foot .hint { font-size: 12px; color: var(--faint); }
+  .link-btn { background: none; border: none; color: var(--signal); font-size: 12px; cursor: pointer; padding: 0; font-family: inherit; }
+  .link-btn:hover { text-decoration: underline; }
+  .chev { transition: transform .2s; }
+  .ingest.collapsed .chev { transform: rotate(-90deg); }
+
+  /* ---------- board ---------- */
+  .board {
+    display: grid; grid-template-columns: repeat(4, minmax(0,1fr));
+    gap: 14px; align-items: start;
+  }
+  .col {
+    background: var(--surface-2); border: 1px solid var(--hair-2);
+    border-radius: var(--r-lg); padding: 11px; min-height: 140px;
+    transition: background .15s, border-color .15s;
+  }
+  .col.drag-over { background: var(--signal-soft); border-color: #c9c4fb; }
+  .col-head { display: flex; align-items: center; justify-content: space-between; padding: 3px 5px 11px; }
+  .col-name { font-size: 12.5px; font-weight: 600; letter-spacing: .01em; }
+  .col-count { font-size: 11px; color: var(--muted); background: var(--surface); border: 1px solid var(--hair); border-radius: 20px; padding: 1px 8px; }
+  .col-empty { font-size: 12px; color: var(--faint); text-align: center; padding: 20px 0; }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--hair);
+    border-radius: var(--r-md); padding: 12px; margin-bottom: 10px;
+    cursor: grab; box-shadow: var(--shadow); transition: .14s;
+  }
+  .card:last-child { margin-bottom: 0; }
+  .card:hover { border-color: #d4d8e0; transform: translateY(-1px); }
+  .card.dragging { opacity: .45; }
+  .card-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; }
+  .card-id { font-size: 10.5px; color: var(--faint); letter-spacing: .02em; }
+  .pri { width: 7px; height: 7px; border-radius: 50%; }
+  .pri.high { background: var(--high); }
+  .pri.med { background: #d9a400; }
+  .card-title { font-size: 13px; font-weight: 500; line-height: 1.36; margin: 0 0 11px; }
+
+  .card-bot { display: flex; align-items: center; justify-content: space-between; }
+  .toolchips { display: flex; gap: 4px; }
+  .chip {
+    width: 19px; height: 19px; border-radius: 5px;
+    display: grid; place-items: center;
+    font-size: 9.5px; font-weight: 700; color: #fff;
+    font-family: "JetBrains Mono", monospace;
+  }
+  .avatar {
+    width: 22px; height: 22px; border-radius: 50%;
+    display: grid; place-items: center;
+    font-size: 9.5px; font-weight: 600; color: #fff;
+  }
+  .harness-flag {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 10.5px; font-weight: 500; color: var(--signal-ink);
+    background: var(--signal-soft); border-radius: 5px; padding: 2px 7px; margin-bottom: 9px;
+  }
+  .harness-flag svg { width: 11px; height: 11px; }
+
+  /* ---------- lifecycle thread (the signature) ---------- */
+  .thread { display: flex; align-items: center; width: 100%; }
+  .node {
+    width: 9px; height: 9px; border-radius: 50%;
+    border: 1.5px solid var(--hair); background: var(--surface);
+    flex: none; position: relative; z-index: 2;
+  }
+  .node.done { background: var(--done); border-color: var(--done); }
+  .node.active { background: var(--active); border-color: var(--active); box-shadow: 0 0 0 3px var(--active-bg); }
+  .seg { height: 1.5px; flex: 1; background: var(--hair); }
+  .seg.done { background: var(--done); }
+  .card .thread { margin-top: 2px; }
+
+  /* ---------- drawer ---------- */
+  .scrim {
+    position: fixed; inset: 0; background: rgba(20,23,29,.34);
+    opacity: 0; pointer-events: none; transition: opacity .22s; z-index: 50;
+  }
+  .scrim.open { opacity: 1; pointer-events: auto; }
+  .drawer {
+    position: fixed; top: 0; right: 0; height: 100vh; width: 440px; max-width: 92vw;
+    background: var(--surface); border-left: 1px solid var(--hair);
+    box-shadow: var(--shadow-lg); z-index: 60;
+    transform: translateX(100%); transition: transform .26s cubic-bezier(.4,0,.1,1);
+    overflow-y: auto;
+  }
+  .drawer.open { transform: translateX(0); }
+  .drawer-head { padding: 20px 22px 16px; border-bottom: 1px solid var(--hair-2); position: sticky; top: 0; background: var(--surface); z-index: 2; }
+  .drawer-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .d-id { font-size: 11px; color: var(--faint); }
+  .icon-btn { border: none; background: none; cursor: pointer; color: var(--muted); padding: 4px; border-radius: 6px; display: grid; place-items: center; }
+  .icon-btn:hover { background: var(--surface-2); color: var(--ink); }
+  .drawer-title { font-size: 17px; font-weight: 600; line-height: 1.3; margin: 0 0 12px; letter-spacing: -.01em; }
+  .meta-row { display: flex; align-items: center; gap: 14px; font-size: 12.5px; color: var(--muted); }
+  .meta-row .who { display: flex; align-items: center; gap: 7px; }
+
+  .drawer-body { padding: 20px 22px 40px; }
+  .sect-label { font-size: 10.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--faint); margin: 0 0 12px; }
+  .sect { margin-bottom: 26px; }
+
+  .rail { display: flex; align-items: flex-start; }
+  .rail-stage { flex: 1; text-align: center; position: relative; }
+  .rail-line { position: absolute; top: 6px; left: 50%; width: 100%; height: 1.5px; background: var(--hair); }
+  .rail-line.done { background: var(--done); }
+  .rail-dot { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--hair); background: var(--surface); margin: 0 auto 7px; position: relative; z-index: 2; }
+  .rail-dot.done { background: var(--done); border-color: var(--done); }
+  .rail-dot.active { background: var(--active); border-color: var(--active); box-shadow: 0 0 0 3px var(--active-bg); }
+  .rail-name { font-size: 10px; color: var(--muted); }
+  .rail-name.active { color: var(--ink); font-weight: 600; }
+
+  .artifact { display: flex; align-items: center; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--hair-2); }
+  .artifact:last-child { border-bottom: none; }
+  .art-left { display: flex; align-items: center; gap: 10px; }
+  .art-name { font-size: 13px; font-weight: 500; }
+  .art-status { font-size: 11.5px; color: var(--muted); }
+  .art-status.missing { color: var(--faint); font-style: italic; }
+  .art-link { font-size: 11.5px; color: var(--signal); text-decoration: none; }
+  .art-link:hover { text-decoration: underline; }
+
+  .harness-box { background: var(--signal-soft); border-radius: var(--r-md); padding: 13px 15px; }
+  .harness-head { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--signal-ink); margin-bottom: 5px; }
+  .harness-head svg { width: 14px; height: 14px; }
+  .harness-body { font-size: 12px; color: var(--signal-ink); line-height: 1.5; opacity: .9; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+
+  .spinner { width: 13px; height: 13px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---------- toasts ---------- */
+  .toasts { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 80; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+  .toast {
+    background: var(--ink); color: #fff; font-size: 12.5px; font-weight: 500;
+    padding: 9px 15px; border-radius: 9px; box-shadow: var(--shadow-lg);
+    display: flex; align-items: center; gap: 9px;
+    animation: rise .25s ease both;
+  }
+  .toast .dot { width: 6px; height: 6px; border-radius: 50%; background: #4ade80; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  @media (max-width: 920px) {
+    .board { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 600px) {
+    .board { grid-template-columns: 1fr; }
+    .brand-tag { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M4 12h4l2-7 4 14 2-7h4" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div>
+      <span class="brand-name">Throughline</span>
+      <span class="brand-tag">meeting → deploy, one thread</span>
+    </div>
+  </div>
+  <div class="topbar-actions">
+    <button class="btn" id="btn-sample">Load sample</button>
+    <button class="btn btn-primary" id="btn-new">＋ New from transcript</button>
+  </div>
+</header>
+
+<main class="app">
+
+  <section class="ingest" id="ingest">
+    <div class="ingest-head" id="ingest-head">
+      <div>
+        <h2>Start from a meeting</h2>
+        <p>Paste a transcript. Throughline raises the tickets, updates the wiki, and pings the channel.</p>
+      </div>
+      <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="#8b91a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div class="ingest-body">
+      <textarea id="transcript" placeholder="Sarah: let's ship the auth refactor by Friday — Raj, can you own it?
+Raj: sure, I'll need the design specs first.
+Sarah: I'll send those today. Also we're dropping v1 API support next sprint.
+Tom: noted, I'll update the docs."></textarea>
+      <div class="ingest-foot">
+        <button class="btn btn-primary" id="btn-process">Process transcript</button>
+        <span class="hint">or <button class="link-btn" id="btn-fill">use the sample above</button></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="board" id="board" aria-label="Work board"></section>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Work item detail" aria-hidden="true"></aside>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script>
+/* ============================================================
+   WIRING TOGGLE
+   Set USE_MOCK = false and point API_BASE at your FastAPI app
+   to run against the real backend (main.py). With USE_MOCK = true
+   everything runs locally so the page works on its own.
+   ============================================================ */
+const USE_MOCK = true;
+const API_BASE = ""; // e.g. "https://your-repl.replit.app"
+
+/* ---------- reference data ---------- */
+const PEOPLE = {
+  raj:   { name: "Raj P.",   initials: "RP", color: "#4d3df7" },
+  priya: { name: "Priya S.", initials: "PS", color: "#0a7d5a" },
+  maya:  { name: "Maya R.",  initials: "MR", color: "#c33a22" },
+  tom:   { name: "Tom C.",   initials: "TC", color: "#9a5b00" },
+};
+
+// lifecycle stages in order — the "thread"
+const STAGES = ["meeting", "slack", "notion", "linear", "harness", "github", "deploy"];
+const STAGE_LABEL = { meeting:"Meeting", slack:"Slack", notion:"Notion", linear:"Linear", harness:"Harness", github:"GitHub", deploy:"Deploy" };
+
+const TOOL_META = {
+  meeting: { abbr:"M", color:"var(--meeting)", label:"Meeting transcript" },
+  slack:   { abbr:"S", color:"var(--slack)",   label:"Slack thread" },
+  notion:  { abbr:"N", color:"var(--notion)",  label:"Notion wiki page" },
+  linear:  { abbr:"L", color:"var(--linear)",  label:"Linear issue" },
+  github:  { abbr:"G", color:"var(--github)",  label:"GitHub PR" },
+  deploy:  { abbr:"D", color:"var(--deploy)",  label:"Deploy" },
+};
+
+const COLUMNS = [
+  { key:"todo",        name:"To do" },
+  { key:"in_progress", name:"In progress" },
+  { key:"in_review",   name:"In review" },
+  { key:"done",        name:"Done" },
+];
+
+/* ---------- seed work items ---------- */
+let WORK = [
+  { id:"wi-1234", title:"Refactor auth to short-lived tokens", status:"in_progress", owner:"raj", priority:"high",
+    links:{ meeting:"Sprint planning · Jun 26", slack:"12 replies", notion:"spec + criteria", linear:"ENG-412 · in progress" },
+    harnessReady:true,
+    events:[ ["meeting","created","decided in sprint planning"], ["agent","linked","Linear ENG-412"], ["linear","status","todo → in progress"] ] },
+
+  { id:"wi-1240", title:"Migrate sessions to Redis", status:"in_progress", owner:"priya", priority:"med",
+    links:{ meeting:"Sprint planning · Jun 26", notion:"design notes", linear:"ENG-418 · in progress" },
+    harnessReady:false,
+    events:[ ["meeting","created","decided in sprint planning"], ["linear","status","todo → in progress"] ] },
+
+  { id:"wi-1250", title:"Rate-limit the login endpoint", status:"todo", owner:"maya", priority:"med",
+    links:{ meeting:"Sprint planning · Jun 26", linear:"ENG-421 · todo" },
+    harnessReady:false,
+    events:[ ["meeting","created","raised from transcript"] ] },
+
+  { id:"wi-1262", title:"Add audit log export to admin panel", status:"todo", owner:"tom", priority:"low",
+    links:{ meeting:"Sprint planning · Jun 26", linear:"ENG-424 · todo" },
+    harnessReady:false,
+    events:[ ["meeting","created","raised from transcript"] ] },
+
+  { id:"wi-1228", title:"Fix token refresh race condition", status:"in_review", owner:"raj", priority:"high",
+    links:{ meeting:"Bug triage · Jun 24", slack:"8 replies", notion:"root cause", linear:"ENG-405 · in review", github:"PR #88 · open" },
+    harnessReady:false,
+    events:[ ["meeting","created","raised in bug triage"], ["harness","run","draft PR #88 opened"], ["github","pr","#88 open"] ] },
+
+  { id:"wi-1209", title:"Add SSO for admin panel", status:"done", owner:"maya", priority:"med",
+    links:{ meeting:"Sprint planning · Jun 17", slack:"posted", notion:"shipped notes", linear:"ENG-388 · done", github:"PR #79 · merged", deploy:"prod · ok" },
+    harnessReady:false,
+    events:[ ["meeting","created",""], ["github","pr","#79 merged"], ["deploy","deploy","prod ok"] ] },
+
+  { id:"wi-1198", title:"Rotate signing keys", status:"done", owner:"tom", priority:"med",
+    links:{ meeting:"Security review · Jun 15", slack:"posted", notion:"runbook", linear:"ENG-377 · done", github:"PR #74 · merged", deploy:"prod · ok" },
+    harnessReady:false,
+    events:[ ["meeting","created",""], ["github","pr","#74 merged"], ["deploy","deploy","prod ok"] ] },
+];
+
+let idCounter = 1265;
+
+/* ---------- derive how far along the thread a card is ---------- */
+function reachedStage(item) {
+  // a stage counts as "reached" if the item has that link, with status implying progress
+  const has = (k) => !!item.links[k];
+  let reached = ["meeting"]; // always starts at meeting
+  if (has("slack")) reached.push("slack");
+  if (has("notion")) reached.push("notion");
+  if (has("linear")) reached.push("linear");
+  if (item.status === "in_review" || item.status === "done" || item.events.some(e=>e[0]==="harness")) reached.push("harness");
+  if (has("github")) reached.push("github");
+  if (has("deploy")) reached.push("deploy");
+  return reached;
+}
+
+/* ---------- render board ---------- */
+function renderBoard() {
+  const board = document.getElementById("board");
+  board.innerHTML = "";
+  for (const col of COLUMNS) {
+    const items = WORK.filter(w => w.status === col.key);
+    const el = document.createElement("div");
+    el.className = "col";
+    el.dataset.status = col.key;
+    el.innerHTML = `
+      <div class="col-head">
+        <span class="col-name">${col.name}</span>
+        <span class="col-count">${items.length}</span>
+      </div>
+      <div class="col-list"></div>`;
+    const list = el.querySelector(".col-list");
+    if (!items.length) {
+      list.innerHTML = `<div class="col-empty">Nothing here yet</div>`;
+    } else {
+      items.forEach(it => list.appendChild(cardEl(it)));
+    }
+    wireColumnDnd(el);
+    board.appendChild(el);
+  }
+}
+
+function cardEl(it) {
+  const p = PEOPLE[it.owner] || { initials:"?", color:"#8b91a0" };
+  const reached = reachedStage(it);
+  const card = document.createElement("div");
+  card.className = "card";
+  card.tabIndex = 0;
+  card.draggable = true;
+  card.dataset.id = it.id;
+
+  const chips = Object.keys(TOOL_META)
+    .filter(k => it.links[k])
+    .map(k => `<span class="chip" style="background:${TOOL_META[k].color}" title="${TOOL_META[k].label}">${TOOL_META[k].abbr}</span>`)
+    .join("");
+
+  const thread = STAGES.map((s, i) => {
+    const isDone = reached.includes(s) && reached[reached.length-1] !== s;
+    const isActive = reached[reached.length-1] === s && it.status !== "done";
+    const dotCls = reached.includes(s) ? (isActive ? "active" : "done") : "";
+    const seg = i < STAGES.length-1 ? `<span class="seg ${reached.includes(STAGES[i+1])?'done':''}"></span>` : "";
+    return `<span class="node ${dotCls}"></span>${seg}`;
+  }).join("");
+
+  card.innerHTML = `
+    <div class="card-top">
+      <span class="card-id mono">${it.id}</span>
+      ${it.priority !== "low" ? `<span class="pri ${it.priority}"></span>` : ""}
+    </div>
+    <p class="card-title">${escapeHtml(it.title)}</p>
+    ${it.harnessReady ? `<div class="harness-flag">${sparkSvg()} harness ready</div>` : ""}
+    <div class="card-bot">
+      <span class="toolchips">${chips}</span>
+      <span class="avatar" style="background:${p.color}" title="${p.name||""}">${p.initials}</span>
+    </div>
+    <div class="thread" style="margin-top:11px">${thread}</div>`;
+
+  card.addEventListener("click", () => openDrawer(it.id));
+  card.addEventListener("keydown", e => { if (e.key === "Enter") openDrawer(it.id); });
+  card.addEventListener("dragstart", e => { card.classList.add("dragging"); e.dataTransfer.setData("text/plain", it.id); });
+  card.addEventListener("dragend", () => card.classList.remove("dragging"));
+  return card;
+}
+
+function wireColumnDnd(col) {
+  col.addEventListener("dragover", e => { e.preventDefault(); col.classList.add("drag-over"); });
+  col.addEventListener("dragleave", () => col.classList.remove("drag-over"));
+  col.addEventListener("drop", e => {
+    e.preventDefault();
+    col.classList.remove("drag-over");
+    const id = e.dataTransfer.getData("text/plain");
+    const item = WORK.find(w => w.id === id);
+    if (!item || item.status === col.dataset.status) return;
+    const target = col.dataset.status;
+    moveItem(item, target);
+  });
+}
+
+/* ---------- actions ---------- */
+function moveItem(item, target) {
+  item.status = target;
+  // keep the linear link label honest
+  if (item.links.linear) item.links.linear = item.links.linear.replace(/· .*/, "· " + COLUMNS.find(c=>c.key===target).name.toLowerCase());
+  item.events.push(["you","status","→ " + target.replace("_"," ")]);
+  renderBoard();
+  if (!USE_MOCK) postAction(item.id, "set_status", { status: target });
+  toast(`Moved to ${COLUMNS.find(c=>c.key===target).name} · Linear updated`);
+}
+
+function assignHarness(id, btn) {
+  const item = WORK.find(w => w.id === id);
+  if (!item) return;
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner"></span> Building…`;
+  toast("Harness run started · Claude is working");
+  const run = () => {
+    const pr = "PR #" + (90 + Math.floor(Math.random()*9));
+    item.links.github = pr + " · draft";
+    item.status = "in_review";
+    item.harnessReady = false;
+    item.events.push(["harness","run", "draft " + pr + " opened"]);
+    renderBoard();
+    openDrawer(id);
+    toast(`Draft ${pr} opened · ready for review`);
+  };
+  if (USE_MOCK) setTimeout(run, 2400);
+  else postAction(id, "assign_harness", {}).then(run).catch(()=>toast("Harness run failed"));
+}
+
+async function postAction(id, action, payload) {
+  try {
+    await fetch(`${API_BASE}/act`, {
+      method:"POST", headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify({ work_item_id:id, action, payload })
+    });
+  } catch (e) { console.error(e); }
+}
+
+/* ---------- drawer ---------- */
+function openDrawer(id) {
+  const it = WORK.find(w => w.id === id);
+  if (!it) return;
+  const p = PEOPLE[it.owner] || { name:"Unassigned", initials:"?", color:"#8b91a0" };
+  const reached = reachedStage(it);
+
+  const rail = STAGES.map((s,i) => {
+    const done = reached.includes(s) && !(reached[reached.length-1]===s && it.status!=="done");
+    const active = reached[reached.length-1]===s && it.status!=="done";
+    const line = i < STAGES.length-1 ? `<span class="rail-line ${reached.includes(STAGES[i+1])?'done':''}"></span>` : "";
+    return `<div class="rail-stage">${line}<div class="rail-dot ${done?'done':''} ${active?'active':''}"></div><div class="rail-name ${active?'active':''}">${STAGE_LABEL[s]}</div></div>`;
+  }).join("");
+
+  const artifacts = ["meeting","slack","notion","linear","github","deploy"].map(k => {
+    const present = it.links[k];
+    return `<div class="artifact">
+      <div class="art-left">
+        <span class="chip" style="background:${TOOL_META[k].color}">${TOOL_META[k].abbr}</span>
+        <span class="art-name">${TOOL_META[k].label}</span>
+      </div>
+      ${present
+        ? `<span class="art-status">${escapeHtml(present)} · <a class="art-link" href="#">open</a></span>`
+        : `<span class="art-status missing">not yet</span>`}
+    </div>`;
+  }).join("");
+
+  const drawer = document.getElementById("drawer");
+  drawer.innerHTML = `
+    <div class="drawer-head">
+      <div class="drawer-top">
+        <span class="d-id mono">${it.id} · ${it.owner}</span>
+        <button class="icon-btn" id="drawer-close" aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <h3 class="drawer-title">${escapeHtml(it.title)}</h3>
+      <div class="meta-row">
+        <span class="who"><span class="avatar" style="background:${p.color}">${p.initials}</span>${p.name}</span>
+        <span>${it.priority === "high" ? "High priority" : it.priority === "med" ? "Medium" : "Low"}</span>
+      </div>
+    </div>
+    <div class="drawer-body">
+      <div class="sect">
+        <p class="sect-label">Lifecycle</p>
+        <div class="rail">${rail}</div>
+      </div>
+      <div class="sect">
+        <p class="sect-label">Linked artifacts</p>
+        ${artifacts}
+      </div>
+      ${it.harnessReady ? `
+      <div class="sect">
+        <div class="harness-box">
+          <div class="harness-head">${sparkSvg()} Harness can take this</div>
+          <div class="harness-body">Spec and acceptance criteria are in Notion, repo is linked. Estimated small — about 120 lines across 3 files.</div>
+        </div>
+      </div>` : ""}
+      <div class="sect" style="margin-bottom:0">
+        <p class="sect-label">Act</p>
+        <div class="actions">
+          ${it.status !== "done" && !it.links.github ? `<button class="btn btn-primary" id="act-harness">${sparkSvg(true)} Assign to harness</button>` : ""}
+          <button class="btn" id="act-slack">Comment on Slack</button>
+          <button class="btn" id="act-review">Move to review</button>
+        </div>
+      </div>
+    </div>`;
+
+  drawer.classList.add("open");
+  drawer.setAttribute("aria-hidden","false");
+  document.getElementById("scrim").classList.add("open");
+
+  drawer.querySelector("#drawer-close").onclick = closeDrawer;
+  const hb = drawer.querySelector("#act-harness");
+  if (hb) hb.onclick = () => assignHarness(it.id, hb);
+  drawer.querySelector("#act-slack").onclick = () => { toast("Comment posted to Slack"); if(!USE_MOCK) postAction(it.id,"comment_slack",{}); };
+  drawer.querySelector("#act-review").onclick = () => { moveItem(it, "in_review"); closeDrawer(); };
+}
+
+function closeDrawer() {
+  document.getElementById("drawer").classList.remove("open");
+  document.getElementById("drawer").setAttribute("aria-hidden","true");
+  document.getElementById("scrim").classList.remove("open");
+}
+
+/* ---------- transcript processing ---------- */
+async function processTranscript() {
+  const text = document.getElementById("transcript").value.trim();
+  if (!text) { toast("Paste a transcript first"); return; }
+
+  if (USE_MOCK) {
+    // canned extraction so the demo works offline
+    const extracted = [
+      { title:"Ship the auth refactor", owner:"raj", priority:"high" },
+      { title:"Update docs for v1 API removal", owner:"tom", priority:"med" },
+    ];
+    spawnFromExtraction(extracted);
+  } else {
+    try {
+      const res = await fetch(`${API_BASE}/ingest/meeting`, {
+        method:"POST", headers:{ "Content-Type":"application/json" },
+        body: JSON.stringify({ transcript: text })
+      });
+      const data = await res.json();
+      // backend returns the freshly created work items
+      data.work_items.forEach(w => WORK.unshift(w));
+      renderBoard();
+    } catch (e) { toast("Could not reach backend"); return; }
+  }
+  toast("Posted to Slack · Notion updated · tickets raised");
+  document.getElementById("ingest").classList.add("collapsed");
+}
+
+function spawnFromExtraction(tasks) {
+  tasks.forEach(t => {
+    const id = "wi-" + (idCounter++);
+    WORK.unshift({
+      id, title:t.title, status:"todo", owner:t.owner, priority:t.priority,
+      links:{ meeting:"Just now", slack:"posted", notion:"page created", linear:"new · todo" },
+      harnessReady:false,
+      events:[ ["meeting","created","raised from transcript"] ]
+    });
+  });
+  renderBoard();
+  // brief highlight of the new cards
+  requestAnimationFrame(() => {
+    document.querySelectorAll('[data-status="todo"] .card').forEach((c,i) => {
+      if (i < tasks.length) { c.style.outline = "2px solid var(--signal)"; setTimeout(()=>c.style.outline="", 1400); }
+    });
+  });
+}
+
+/* ---------- helpers ---------- */
+function toast(msg) {
+  const wrap = document.getElementById("toasts");
+  const t = document.createElement("div");
+  t.className = "toast";
+  t.innerHTML = `<span class="dot"></span>${escapeHtml(msg)}`;
+  wrap.appendChild(t);
+  setTimeout(() => { t.style.opacity = "0"; t.style.transition="opacity .3s"; setTimeout(()=>t.remove(), 300); }, 2600);
+}
+function escapeHtml(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c])); }
+function sparkSvg(white){ const col = white ? "#fff" : "currentColor"; return `<svg viewBox="0 0 24 24" fill="none"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" stroke="${col}" stroke-width="1.6" stroke-linejoin="round"/></svg>`; }
+
+/* ---------- events ---------- */
+document.getElementById("ingest-head").onclick = () => document.getElementById("ingest").classList.toggle("collapsed");
+document.getElementById("btn-process").onclick = processTranscript;
+document.getElementById("btn-new").onclick = () => { document.getElementById("ingest").classList.remove("collapsed"); document.getElementById("transcript").focus(); window.scrollTo({top:0,behavior:"smooth"}); };
+document.getElementById("btn-fill").onclick = () => document.getElementById("transcript").focus();
+document.getElementById("btn-sample").onclick = () => { document.getElementById("ingest").classList.remove("collapsed"); document.getElementById("transcript").focus(); };
+document.getElementById("scrim").onclick = closeDrawer;
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
+
+renderBoard();
+</script>
+</body>
+</html>
